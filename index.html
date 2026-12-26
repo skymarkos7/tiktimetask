@@ -1,78 +1,115 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="pt-BR">
 <head>
-  <title>TikTimeTask</title>
-  <link rel="icon" type="image/x-icon" href="img/ttt.png">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sortablejs@1.10.2/Sortable.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.10.2/Sortable.min.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" />
-  <link rel="stylesheet" href="style/main.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TikTimeTask</title>
+<meta name="description" content="Marque o tempo de cada tarefa e veja o dia virar uma garrafa de areia colorida. As horas já saem convertidas para o SGP.">
+<meta name="theme-color" content="#b9e2e5">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml" id="icone">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" href="fontes/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script>
+  // o tema entra antes da primeira pintura, para a tela não piscar
+  try { var t = (JSON.parse(localStorage.getItem('tiktimetask')) || {}).tema; } catch (e) {}
+  document.documentElement.dataset.tema = t === 'claro' || t === 'escuro' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+</script>
+<script type="module" src="js/principal.js"></script>
 </head>
-
 <body>
-  <img id="myImg" src="img/tb_hr.jpeg" alt="tabela de conversão de horas - Oficial" style="width:100%;max-width:300px">
-  <div id="myModal" class="modal">
-    <span class="close" onclick="closeModal()">&times;</span>
-    <img class="modal-content" id="img01">
-    <div id="caption"></div>
-  </div>
-  <div class="div-centralizada">
-    <input type="text" id="input-descricao" placeholder="Digite a descrição" onkeydown="handleInputKeydown(event)" />
-    <button class="margin" onclick="adicionarItem()">Adicionar</button>
-  </div>
-  <hr class="margin">
-  <div class="container">
-    <table id="sortable-table">
-      <thead>
-        <tr>
-          <th></th>
-          <th>Ação</th>
-          <th>Descrição</th>
-          <th>Total</th>
-        </tr>
-      </thead>
-      <tbody id="table-body">
-        <tr>
-          <td class="drag-handle">&#9776;</td>
-          <td>
-            <i class="fa fa-play play-icon" onclick="startTimer(this)"></i>
-          </td>
-          <td ondblclick="editarDescricao(this)">Daily</td>
-          <td data-time="00:00:00">00:00:00</td>
-        </tr>
-        <tr>
-          <td class="drag-handle">&#9776;</td>
-          <td>
-            <i class="fa fa-play play-icon" onclick="startTimer(this)"></i>
-          </td>
-          <td ondblclick="editarDescricao(this)">Descrição 2</td>
-          <td data-time="00:00:00">00:00:00</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <hr class="margin">
-  <h4 class="div-centralizada">
-    Histórico do dia
-  </h4>
-  <div class="container">
-    <table id="time-log-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Descrição</th>
-          <th>Início</th>
-          <th>Fim</th>
-          <th>SGP</th>
-          <th>Tempo</th>
-        </tr>
-      </thead>
-      <tbody id="time-log-body">
-      </tbody>
-    </table>
-  </div>
-</body>
-<script src="script/main.js"></script>
+  <div id="paisagem" aria-hidden="true"></div>
+  <canvas id="cena" aria-hidden="true"></canvas>
+  <svg id="fios" aria-hidden="true"></svg>
 
+  <header>
+    <h1>TikTimeTask</h1>
+    <nav id="dia" aria-label="Dia">
+      <button type="button" id="dia-antes" class="seta" aria-label="Dia anterior"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <h2 id="dia-nome"></h2>
+      <button type="button" id="dia-depois" class="seta" aria-label="Dia seguinte"><svg viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+      <button type="button" id="dia-hoje" class="simples" hidden>Voltar para hoje</button>
+    </nav>
+    <button type="button" id="abrir-ajustes" class="simples">Ajustes</button>
+  </header>
+
+  <main>
+    <section id="garrafa" aria-label="Garrafa do dia">
+      <canvas id="plana" aria-hidden="true" hidden></canvas>
+      <div id="pega"></div>
+      <p id="resumo"></p>
+    </section>
+
+    <section id="historico" aria-labelledby="t-historico">
+      <div class="topo">
+        <h2 id="t-historico">Histórico do dia</h2>
+        <button type="button" id="acrescentar" class="simples" aria-label="Acrescentar período" aria-expanded="false">Acrescentar</button>
+      </div>
+      <ol id="periodos"></ol>
+    </section>
+
+    <div id="trabalho">
+      <section id="agora" aria-label="Agora"></section>
+      <div id="pergunta" role="group" aria-label="Tempo com a página fechada" hidden></div>
+
+      <section id="tarefas" aria-label="Tarefas">
+        <form id="nova">
+          <label for="campo" class="so-leitor">Nova tarefa</label>
+          <input id="campo" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="O que você vai fazer?" aria-describedby="dica">
+          <button type="submit" class="forte">Adicionar</button>
+          <p id="dica" aria-live="polite"></p>
+        </form>
+        <div class="cabeca" id="cabeca" hidden>
+          <span>Tarefa</span>
+          <button type="button" id="abrir-tabela" class="simples">SGP</button>
+          <span>Tempo</span>
+        </div>
+        <ul id="lista"></ul>
+        <details id="concluidas" hidden><summary></summary><ul id="lista-concluidas"></ul></details>
+        <div id="soma" hidden></div>
+      </section>
+
+      <nav id="semana" aria-label="Semana"></nav>
+    </div>
+  </main>
+
+  <div id="aviso" role="status"></div>
+  <p id="fala" class="so-leitor" aria-live="polite"></p>
+
+  <dialog id="tabela" aria-labelledby="t-tabela">
+    <h2 id="t-tabela">Conversão para o SGP</h2>
+    <table><thead><tr><th scope="col">Tempo</th><th scope="col">SGP</th></tr></thead><tbody></tbody></table>
+    <p>Cada hora cheia vale 1. O que sobra vai para a linha mais próxima da tabela. A conta é feita sobre o total do dia de cada tarefa.</p>
+    <form method="dialog"><button class="forte">Fechar</button></form>
+  </dialog>
+
+  <dialog id="ajustes" aria-labelledby="t-ajustes">
+    <h2 id="t-ajustes">Ajustes</h2>
+    <label class="linha-ajuste" for="meta"><span>Horas de um dia cheio</span><select id="meta"></select></label>
+    <fieldset class="linha-ajuste" id="tema"><legend>Tema</legend>
+      <label><input type="radio" name="tema" value="auto"><span>Do aparelho</span></label>
+      <label><input type="radio" name="tema" value="claro"><span>Claro</span></label>
+      <label><input type="radio" name="tema" value="escuro"><span>Escuro</span></label>
+    </fieldset>
+    <h3>Seus dados</h3>
+    <p>Ficam guardados só neste navegador. Se você limpar os dados dele, eles se perdem, então vale baixar uma cópia de vez em quando.</p>
+    <div class="botoes">
+      <button type="button" id="baixar-planilha">Baixar planilha</button>
+      <button type="button" id="baixar-copia">Baixar cópia</button>
+      <button type="button" id="abrir-copia">Abrir uma cópia</button>
+      <input type="file" id="arquivo" accept="application/json,.json" hidden>
+    </div>
+    <h3>Atalhos</h3>
+    <dl>
+      <div><dt><kbd>N</kbd></dt><dd>nova tarefa</dd></div>
+      <div><dt><kbd>Espaço</kbd></dt><dd>pausar ou continuar</dd></div>
+      <div><dt><kbd>1</kbd> a <kbd>9</kbd></dt><dd>começar a tarefa dessa posição</dd></div>
+      <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>mudar de dia</dd></div>
+    </dl>
+    <form method="dialog"><button class="forte">Fechar</button><a href="https://github.com/skymarkos7/tiktimetask">Código no GitHub</a></form>
+  </dialog>
+
+  <noscript><p id="sem-script">O TikTimeTask conta o tempo das suas tarefas aqui mesmo no navegador. Para usar, ligue o JavaScript.</p></noscript>
+</body>
 </html>
