@@ -109,6 +109,7 @@ void main(){
     vec3 areia = vec3(.86, .575, .31) * (.9 + .2 * ruido(p.xz * 2.3));
     float gr = acaso(floor(gl_FragCoord.xy / max(1., uPx)));
     areia *= .93 + .14 * gr;
+    if (uNoite > .5) areia *= .36;                                        // de noite há texto claro em cima dela
     c = areia * (fosca(p, n, sombra) + uSolCor * luz * som) * contato;
     c += uSolCor * step(.9985, acaso(floor(gl_FragCoord.xy / max(1., uPx)) + 3.)) * .5 * sombra;
     c = mix(c, ceu, smoothstep(9., 60., dist) * .8);

@@ -10,10 +10,12 @@ import { $, beiradas, el, escrita, icone } from './util.js';
 export function montarTarefas(app) {
   const lista = $('lista'), feitas = $('lista-concluidas'), campo = $('campo'), dica = $('dica'), soma = $('soma');
   const linhas = new Map(), esmaecer = beiradas(lista);
-  let aberta = null, recente = null;
+  let aberta = null, recente = null, comMouse = false;
 
   // ------------------------------------------------------------ acrescentar
 
+  // Enter acrescenta, Enter de novo começa. O segundo clique de um clique duplo não é esse segundo Enter.
+  $('nova').querySelector('button').addEventListener('click', (e) => { comMouse = e.detail > 1; });
   $('nova').addEventListener('submit', (e) => {
     e.preventDefault();
     const nome = campo.value;
@@ -24,7 +26,7 @@ export function montarTarefas(app) {
       linhas.get(t.id)?.li.classList.add('nova');
       lista.scrollTop = 0;
       app.falar(`${t.nome} entrou na lista.`);
-    } else if (recente && app.livro.tarefa(recente) && app.livro.aberto?.tarefa !== recente) { app.comecar(recente); recente = null; }
+    } else if (recente && app.livro.tarefa(recente) && app.livro.aberto?.tarefa !== recente && !comMouse) { app.comecar(recente); recente = null; }
     aconselhar();
   });
   const aconselhar = () => {
@@ -40,30 +42,40 @@ export function montarTarefas(app) {
     const botao = el('button', { type: 'button', class: 'areia', onclick: () => app.alternar(id) }, icone('comecar'), icone('pausar'));
     const nome = el('button', { type: 'button', class: 'nome', 'aria-expanded': 'false', onclick: (e) => e.detail < 2 && abrir(aberta === id ? null : id), ondblclick: () => abrir(id, true) });
     const valor = el('span'), tempo = el('span', { class: 'tempo' });
-    const lanca = el('button', { type: 'button', class: 'sgp', onclick: () => app.mudar((l) => l.marcarLancada(app.dia, id, !l.lancada(app.dia, id))) }, el('i', {}, icone('certo')), valor);
+    const lanca = el('button', { type: 'button', class: 'sgp', onclick: () => app.mudar((l) => {
+      const ms = l.porTarefa(app.dia, app.agora()).get(id) ?? 0;
+      l.lancar(app.dia, id, l.porLancar(app.dia, id, ms) ? sgp(ms) : 0);
+    }) }, el('i', {}, icone('certo')), valor);
     const alca = el('span', { class: 'alca', 'aria-hidden': 'true', title: 'Arrastar para mudar a ordem' });
     const li = el('li', { dados: { id }, onpointerenter: (e) => e.pointerType === 'mouse' && app.focar({ tarefa: id }), onpointerleave: () => app.focar(null) }, alca, botao, nome, lanca, tempo);
     alca.addEventListener('pointerdown', (e) => arrastar(e, id));
     nome.addEventListener('keydown', (e) => {
-      if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key) || !emOrdem()) return;
       e.preventDefault(); mover(id, e.key === 'ArrowUp' ? -1 : 1); nome.focus();
     });
     return { li, botao, nome, lanca, valor, tempo, qual, gaveta: null };
   }
 
   function pintarLinha(l, t, ms) {
-    const a = AREIAS[t.cor], conta = app.livro.aberto?.tarefa === t.id, v = sgp(ms), lancada = app.livro.lancada(app.dia, t.id);
+    const a = AREIAS[t.cor], conta = app.livro.aberto?.tarefa === t.id;
     l.li.classList.toggle('contando', conta); l.li.classList.toggle('feita', t.feita); l.li.classList.toggle('aberta', aberta === t.id);
     l.li.style.setProperty('--cor', a.cor); l.li.style.setProperty('--tinta-cor', a.tinta);
     l.botao.classList.toggle('contando', conta);
     l.botao.setAttribute('aria-label', `${conta ? 'Pausar' : 'Começar'} ${t.nome}`);
     escrita(l.nome, t.nome); l.nome.setAttribute('aria-expanded', String(aberta === t.id));
-    escrita(l.tempo, ms ? relogio(ms) : '');
-    l.lanca.hidden = !ms;
-    escrita(l.valor, escrever(v));
-    l.lanca.setAttribute('aria-pressed', String(lancada));
-    l.lanca.setAttribute('aria-label', `${t.nome}: ${escrever(v)} no SGP, ${lancada ? 'lançada' : 'falta lançar'}`);
-    l.lanca.title = lancada ? 'Já lançada no SGP' : 'Marcar como lançada no SGP';
+    pintarTempo(l, t, ms);
+  }
+  /** O tempo e o SGP da linha. Se trabalhou mais depois de lançar, o que aparece é só o que falta: '+0,25'. */
+  function pintarTempo(l, t, ms) {
+    const v = sgp(ms), ja = app.livro.lancado(app.dia, t.id), falta = app.livro.porLancar(app.dia, t.id, ms), meio = ja && falta;
+    const texto = meio ? `${falta > 0 ? '+' : '−'}${escrever(Math.abs(falta))}` : escrever(v);
+    const conta = !v && !ja ? 'menos de 5 minutos não conta' : !ja ? 'falta lançar' : !falta ? 'lançado' : `já lançou ${escrever(ja)}, ${falta > 0 ? `falta lançar ${escrever(falta)}` : `${escrever(-falta)} a mais do que o tempo de agora`}`;
+    escrita(l.tempo, ms ? relogio(ms) : ''); escrita(l.valor, texto);
+    l.lanca.hidden = !ms && !ja; l.lanca.disabled = !v && !ja;
+    const nome = `${t.nome}: ${escrever(v)} no SGP, ${conta}`;
+    if (l.lanca.getAttribute('aria-label') === nome) return;
+    l.lanca.setAttribute('aria-label', nome); l.lanca.setAttribute('aria-pressed', !ja ? 'false' : falta ? 'mixed' : 'true');
+    l.lanca.title = !v && !ja ? 'Menos de 5 minutos não conta no SGP' : !ja ? 'Marcar como lançado no SGP' : falta ? `Você já lançou ${escrever(ja)} no SGP. Agora são ${escrever(v)}.` : 'Já lançado no SGP';
   }
 
   // ------------------------------------------------------------ a gaveta de cada tarefa
@@ -92,16 +104,17 @@ export function montarTarefas(app) {
     const cores = el('fieldset', { class: 'cores' }, el('legend', {}, 'Cor da areia'), AREIAS.map((a, i) => el('label', { title: a.nome, estilo: { '--cor': a.cor } },
       el('input', { type: 'radio', name: `cor-${id}`, value: i, checked: i === t.cor, 'aria-label': a.nome, onchange: () => app.mudar((l) => l.pintar(id, i)) }), el('span'))));
     const sair = (f, texto) => () => { const alvo = app.livro.tarefa(id).nome; aberta = null; app.mudar(f, texto(alvo)); };
-    const g = el('div', { class: 'gaveta' }, nome, cores, el('div', { class: 'botoes' },
-      !t.feita && [el('button', { type: 'button', onclick: () => mover(id, -1) }, 'Subir'), el('button', { type: 'button', onclick: () => mover(id, 1) }, 'Descer')],
+    const g = el('div', { class: 'gaveta' }, nome, el('div', { class: 'botoes' },
+      !t.feita && emOrdem() && [el('button', { type: 'button', onclick: () => mover(id, -1) }, 'Subir'), el('button', { type: 'button', onclick: () => mover(id, 1) }, 'Descer')],
       el('button', { type: 'button', onclick: sair((l) => l.concluir(id, !t.feita, app.agora()), (n) => (t.feita ? `${n} voltou para a lista.` : `${n} concluída.`)) }, t.feita ? 'Reabrir' : 'Concluir'),
-      el('button', { type: 'button', class: 'perigo', onclick: sair((l) => l.apagarTarefa(id), (n) => `${n} apagada, com todo o tempo dela.`) }, 'Apagar')));
+      el('button', { type: 'button', class: 'perigo', onclick: sair((l) => l.apagarTarefa(id), (n) => `${n} apagada, com todo o tempo dela.`) }, 'Apagar')), cores);
     return g;
   }
 
   // ------------------------------------------------------------ ordem
 
   const abertas = () => app.livro.d.tarefas.filter((t) => !t.feita);
+  const emOrdem = () => app.dia === app.hoje; // num dia passado a lista só tem o que foi feito nele: a ordem se muda em hoje
   function mover(id, passo) {
     const i = abertas().findIndex((t) => t.id === id), para = i + passo;
     if (para < 0 || para >= abertas().length) return;
@@ -109,7 +122,7 @@ export function montarTarefas(app) {
     app.falar(`${app.livro.tarefa(id).nome}: posição ${para + 1} de ${abertas().length}.`);
   }
   function arrastar(e, id) {
-    if (e.button || app.livro.tarefa(id).feita) return;
+    if (e.button || app.livro.tarefa(id).feita || !emOrdem()) return;
     e.preventDefault();
     if (aberta) abrir(null);
     const itens = [...lista.children].filter((li) => !li.classList.contains('feita')), eu = linhas.get(id).li, de = itens.indexOf(eu);
@@ -152,13 +165,13 @@ export function montarTarefas(app) {
       pintarLinha(l, t, somas.get(t.id) ?? 0);
     });
     por(lista, noDia); por(feitas, guardadas);
+    lista.classList.toggle('sem-ordem', !emOrdem());
     $('concluidas').hidden = !guardadas.length;
     escrita($('concluidas').firstElementChild, `Concluídas (${guardadas.length})`);
     $('cabeca').hidden = !somas.size;
     soma.hidden = !somas.size;
     if (somas.size) {
-      const faltam = [...somas.keys()].filter((id) => !livro.lancada(dia, id)).length;
-      const pe = [el('button', { type: 'button', onclick: copiar }, 'Copiar o dia'), el('span', { class: 'falta' }, faltam ? `${faltam} para lançar` : 'tudo lançado'), el('strong', { class: 'v-sgp' }), el('strong', { class: 'v-tempo' })];
+      const pe = [el('button', { type: 'button', onclick: copiar }, 'Copiar o dia'), el('span', { class: 'falta' }), el('strong', { class: 'v-sgp' }), el('strong', { class: 'v-tempo' })];
       const foco = soma.contains(document.activeElement);
       soma.replaceChildren(...pe); if (foco) pe[0].focus();
       somar(somas);
@@ -166,15 +179,16 @@ export function montarTarefas(app) {
     aconselhar(); esmaecer();
   }
   function somar(somas) {
-    let ms = 0, v = 0;
-    for (const x of somas.values()) { ms += x; v += sgp(x); }
+    let ms = 0, v = 0, faltam = 0;
+    for (const [id, x] of somas) { ms += x; v += sgp(x); if (app.livro.porLancar(app.dia, id, x)) faltam++; }
+    escrita(soma.querySelector('.falta'), faltam ? `${faltam} para lançar` : v ? 'tudo lançado' : '');
     escrita(soma.querySelector('.v-sgp'), escrever(v)); escrita(soma.querySelector('.v-tempo'), relogio(ms));
   }
   function tique() {
     const id = app.livro.aberto?.tarefa;
     if (!id || app.dia !== app.hoje) return;
     const somas = app.livro.porTarefa(app.dia, app.agora()), l = linhas.get(id);
-    if (l) { const ms = somas.get(id) ?? 0; escrita(l.tempo, relogio(ms)); escrita(l.valor, escrever(sgp(ms))); }
+    if (l) pintarTempo(l, app.livro.tarefa(id), somas.get(id) ?? 0);
     if (!soma.hidden) somar(somas);
   }
   async function copiar() {

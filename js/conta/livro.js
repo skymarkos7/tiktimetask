@@ -2,12 +2,15 @@
 //
 // tarefa:  { id, nome, cor, feita, criada }          a ordem da lista é a ordem do vetor
 // período: { id, tarefa, ini, fim }                  fim nulo = está contando agora; só um por vez
+// lançada: { [dia]: { [tarefa]: valor } }            quanto daquela tarefa já foi para o SGP naquele dia
+// dúvida:  { periodo, de, ate }                      trecho em que o aparelho dormiu contando; fica até ter resposta
 
-import { diaDe, fimDo, inicioDo } from './tempo.js';
+import { sgp } from './sgp.js';
+import { diaDe, fimDo, HORA, inicioDo, MIN } from './tempo.js';
 
 export const VERSAO = 1;
 export const QUANTAS_CORES = 10;
-export const vazio = () => ({ versao: VERSAO, tarefas: [], periodos: [], lancadas: {}, meta: 8, tema: 'auto' });
+export const vazio = () => ({ versao: VERSAO, tarefas: [], periodos: [], lancadas: {}, duvidas: [], meta: 8, tema: 'auto' });
 
 let serie = 0;
 const novoId = () => Date.now().toString(36) + (serie++).toString(36) + Math.random().toString(36).slice(2, 6);
@@ -43,7 +46,10 @@ export class Livro {
     return m;
   }
   total(dia, agora) { return this.doDia(dia, agora).reduce((s, p) => s + p.fim - p.ini, 0); }
-  lancada(dia, id) { return !!this.d.lancadas[dia]?.includes(id); }
+  /** Quanto da tarefa já foi lançado no SGP naquele dia. */
+  lancado(dia, id) { return this.d.lancadas[dia]?.[id] ?? 0; }
+  /** O que falta lançar de `ms` trabalhados. Negativo quando o tempo foi corrigido para menos depois do lançamento. */
+  porLancar(dia, id, ms) { return Math.round((sgp(ms) - this.lancado(dia, id)) * 100) / 100; }
 
   // ------------------------------------------------------------ tarefas
 
@@ -85,7 +91,7 @@ export class Livro {
   apagarTarefa(id) {
     this.d.tarefas = this.d.tarefas.filter((t) => t.id !== id);
     this.d.periodos = this.d.periodos.filter((p) => p.tarefa !== id);
-    for (const dia of Object.keys(this.d.lancadas)) this.#lancadas(dia, this.d.lancadas[dia].filter((x) => x !== id));
+    for (const dia of Object.keys(this.d.lancadas)) this.lancar(dia, id, 0);
   }
 
   // ------------------------------------------------------------ contar
@@ -106,6 +112,28 @@ export class Livro {
     p.fim = Math.max(agora, p.ini);
     if (p.fim - p.ini < 1000) this.d.periodos = this.d.periodos.filter((x) => x !== p);
     return p;
+  }
+
+  // ------------------------------------------------------------ o aparelho dormiu contando
+
+  duvidar(de, ate) { this.d.duvidas.push({ periodo: this.aberto.id, de, ate }); }
+  /** A pergunta da vez. Se a pessoa já corrigiu o período e o trecho saiu dele, não há o que perguntar. */
+  duvida(agora) {
+    return this.d.duvidas.find(({ periodo, de, ate }) => { const p = this.periodo(periodo); return p && p.ini <= de && (p.fim ?? agora) >= ate; }) ?? null;
+  }
+  /**
+   * Se valeu, fica como está. Se não, o período para onde o trecho começa. O que foi contado depois vira outro, que é devolvido;
+   * menos de 5 minutos é só o tempo de voltar e responder.
+   */
+  responder(duvida, valeu, agora) {
+    this.d.duvidas = this.d.duvidas.filter((d) => d !== duvida);
+    if (valeu) return null;
+    const p = this.periodo(duvida.periodo), resto = (p.fim ?? agora) - duvida.ate < 5 * MIN ? null : { id: novoId(), tarefa: p.tarefa, ini: duvida.ate, fim: p.fim };
+    p.fim = duvida.de;
+    if (resto) this.d.periodos.push(resto);
+    if (p.fim - p.ini < 1000) this.apagarPeriodo(p.id);
+    for (const d of this.d.duvidas) if (d.periodo === p.id && resto) d.periodo = resto.id;
+    return resto;
   }
 
   // ------------------------------------------------------------ corrigir
@@ -148,7 +176,8 @@ export class Livro {
   vaoLivre(dia, agora) {
     const feitos = this.doDia(dia, agora);
     const fim = Math.min(agora, fimDo(dia));
-    if (!feitos.length) return { ini: Math.max(inicioDo(dia), fim - 30 * 60000), fim };
+    if (!feitos.length && dia !== diaDe(agora)) return { ini: inicioDo(dia) + 9 * HORA, fim: inicioDo(dia) + 10 * HORA };
+    if (!feitos.length) return { ini: Math.max(inicioDo(dia), fim - 30 * MIN), fim };
     const vaos = feitos.slice(1).map((p, i) => ({ ini: feitos[i].fim, fim: p.ini }));
     if (!feitos.at(-1).aberto && dia === diaDe(agora)) vaos.push({ ini: feitos.at(-1).fim, fim });
     const bom = vaos.filter((v) => v.fim - v.ini >= 60000).at(-1);
@@ -157,11 +186,11 @@ export class Livro {
 
   // ------------------------------------------------------------ SGP e ajustes
 
-  marcarLancada(dia, id, sim) {
-    const resto = (this.d.lancadas[dia] ?? []).filter((x) => x !== id);
-    this.#lancadas(dia, sim ? [...resto, id] : resto);
+  /** Anota quanto da tarefa foi lançado no dia. Zero desmarca. */
+  lancar(dia, id, valor) {
+    const { [id]: _, ...resto } = this.d.lancadas[dia] ?? {}, novo = valor ? { ...resto, [id]: valor } : resto;
+    if (Object.keys(novo).length) this.d.lancadas[dia] = novo; else delete this.d.lancadas[dia];
   }
-  #lancadas(dia, ids) { if (ids.length) this.d.lancadas[dia] = ids; else delete this.d.lancadas[dia]; }
 
   /** Cópia do livro inteiro, para desfazer. */
   foto() { return JSON.stringify(this.d); }

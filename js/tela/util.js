@@ -29,6 +29,28 @@ export function icone(nome) {
 /** Escreve só se mudou: poupa a tela e o leitor de tela. */
 export const escrita = (e, texto) => { if (e.textContent !== texto) e.textContent = texto; };
 
+/**
+ * Lembra onde está o foco. Depois da mudança, a função que volta daqui leva o foco para o mais perto do que sumiu: a mesma linha,
+ * a vizinha, o botão da tarefa de agora. Quem usa só o teclado nunca recomeça do alto da página.
+ */
+export function lugarDoFoco() {
+  const e = document.activeElement;
+  if (!e || e === document.body) return () => {};
+  const li = e.closest('li[data-id]'), lista = li?.parentElement, i = li ? [...lista.children].indexOf(li) : 0, id = li?.dataset.id;
+  const teclado = e.matches(':focus-visible'); // no toque, levar o foco para o campo abriria o teclado do celular
+  const botao = (x) => x?.querySelector(':scope > .nome, :scope > .periodo');
+  return () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.getClientRects().length) return;
+    const outros = lista ? [[...document.querySelectorAll('li[data-id]')].find((x) => x.dataset.id === id), lista.children[Math.min(i, lista.children.length - 1)]].map(botao) : [];
+    for (const alvo of [e, ...outros, e.closest('#dia') && $('dia-antes'), document.querySelector('#agora button'), teclado && $('campo')]) {
+      if (!alvo) continue;
+      alvo.focus({ preventScroll: true });
+      if (document.activeElement === alvo) return;
+    }
+  };
+}
+
 /** Um grão de areia para vestir os botões: um ladrilho pequeno, feito uma vez. */
 export function grao() {
   const c = Object.assign(document.createElement('canvas'), { width: 96, height: 96 }), x = c.getContext('2d'), d = x.createImageData(96, 96);

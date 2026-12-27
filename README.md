@@ -8,7 +8,7 @@ Um gestor de tarefas que marca o tempo. Cada tarefa é uma cor de areia: enquant
 
 - **Marcar o tempo** com um toque. Começar uma tarefa para a outra, então nenhuma hora conta em dobro.
 - **Corrigir o dia** depois: mudar um horário, trocar a tarefa, acrescentar um período esquecido. Se ele entra no meio de outro, o outro se ajusta.
-- **Lançar no SGP.** Cada tarefa mostra o valor pela tabela, e você marca o que já lançou. "Copiar o dia" leva tarefa, tempo e SGP prontos para colar.
+- **Lançar no SGP.** Cada tarefa mostra o valor pela tabela, e você marca o que já lançou. Se trabalhar mais nela depois, ele mostra só o que falta. "Copiar o dia" leva tarefa, tempo e SGP prontos para colar.
 - **Ver a semana** em sete garrafinhas e abrir qualquer dia.
 - **Fechar a página sem perder nada.** A tarefa continua contando. Se o computador dormiu com uma ligada, na volta ele pergunta se aquele tempo conta.
 - **Levar os dados** numa planilha, ou numa cópia para abrir em outro aparelho.

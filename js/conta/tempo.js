@@ -41,6 +41,26 @@ export function naHora(dia, texto) {
   return new Date(a, m - 1, d, +p[1], +p[2]).getTime();
 }
 
+/**
+ * Põe data nos horários de um formulário. Quem corrige digita só a hora; o dia é o que combina com o resto: o fim é a primeira
+ * vez que aquela hora chega depois do começo, e o começo é a última antes do fim. O que não foi mexido fica igual, com os segundos.
+ * Passar da meia-noite vale até 12 horas, ou até 24 se já passava. Mais que isso é engano: volta sem ajuste, e o livro recusa.
+ *
+ * `era` é o que o formulário mostrava ({ ini, fim }, fim nulo = contando); `dia` é o dia na tela; `novo` = ainda não existe.
+ */
+export function comData(de, ate, era, { dia, agora, novo = false }) {
+  const eraFim = era.fim ?? agora, igualDe = de === hora(era.ini), igualAte = era.fim === null || ate === hora(era.fim);
+  const maximo = (!novo && diaDe(era.ini) !== diaDe(eraFim - 1) ? 24 : 12) * HORA;
+  const depois = (ini) => { const a = naHora(diaDe(ini), ate), b = naHora(somarDias(diaDe(ini), 1), ate); return a <= ini && b - ini <= maximo ? b : a; };
+  const antes = (fim) => { const a = naHora(diaDe(fim), de), b = naHora(somarDias(diaDe(fim), -1), de); return a >= fim && fim - b <= maximo ? b : a; };
+  if (igualDe) return { ini: era.ini, fim: igualAte ? era.fim : depois(era.ini) };
+  if (igualAte) return { ini: antes(eraFim), fim: era.fim };
+  // os dois mudaram: vale o dia na tela, a não ser que só o vizinho faça sentido
+  const dias = novo ? [dia, somarDias(dia, -1)] : [dia, diaDe(era.ini), diaDe(eraFim)];
+  const jeitos = dias.map((d) => { const ini = naHora(d, de); return { ini, fim: depois(ini) }; });
+  return jeitos.find((j) => j.fim > j.ini && j.fim <= agora && (novo ? j.fim > inicioDo(dia) : j.ini < eraFim && j.fim > era.ini)) ?? jeitos[0];
+}
+
 /** Cronômetro: '00:48:12'. */
 export function relogio(ms) {
   const s = Math.max(0, Math.floor(ms / SEG));

@@ -4,7 +4,7 @@ import { $, el } from './util.js';
 
 let relogio = 0;
 
-export function avisar(texto, desfazer = null, ms = desfazer ? 9000 : 4500) {
+export function avisar(texto, desfazer = null, ms = desfazer ? 10000 : 4500) {
   const caixa = $('aviso');
   clearTimeout(relogio);
   caixa.replaceChildren(el('div', {

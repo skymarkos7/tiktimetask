@@ -2,13 +2,13 @@
 
 :root {
   color-scheme: light;
-  --tinta: #0f2f3a; --fraca: #2c5865; --linha: rgb(15 47 58 / .17); --borda: rgb(15 47 58 / .42);
+  --tinta: #0f2f3a; --fraca: #204753; --linha: rgb(15 47 58 / .17); --borda: rgb(15 47 58 / .42);
   --ceu-alto: #b9e2e5; --ceu-baixo: #e4f0ea; --chao: #ead2a0; --papel: #f0f7f4;
   --forte: #0f2f3a; --forte-texto: #fff; --foco: #0d5f80; --perigo: #9c2626;
 }
 [data-tema=escuro] {
   color-scheme: dark;
-  --tinta: #eaf4f2; --fraca: #b9d2d5; --linha: rgb(234 244 242 / .2); --borda: rgb(234 244 242 / .5);
+  --tinta: #eaf4f2; --fraca: #c8dee1; --linha: rgb(234 244 242 / .2); --borda: rgb(234 244 242 / .5);
   --ceu-alto: #1c4452; --ceu-baixo: #35606d; --chao: #4d4640; --papel: #133440;
   --forte: #f3a340; --forte-texto: #14262c; --foco: #ffd08a; --perigo: #ffb3a8;
 }
@@ -85,7 +85,7 @@ h1 { font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 #agora .nome { font-size: 25px; font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #agora .desde { color: var(--fraca); font-size: 16px; margin-top: 3px; }
 .cronometro { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.025em; line-height: 1; transition: opacity .3s; }
-.parado .cronometro { opacity: .5; }
+.parado .cronometro { opacity: .66; }
 .areia.grande { width: 72px; height: 72px; background-size: 60px, auto; }
 .areia.grande svg { width: 40px; }
 .convite { font-size: 31px; font-weight: 700; line-height: 1.18; text-wrap: balance; max-width: 15em; }
@@ -115,10 +115,15 @@ h1 { font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .sgp:hover i { border-color: var(--tinta); }
 .sgp svg { width: 19px; fill: none; stroke: var(--forte-texto); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .sgp[aria-pressed=true] i { background: var(--forte); border-color: var(--forte); }
+.sgp i > *, .sgp i::after { grid-area: 1 / 1; }
+.sgp[aria-pressed=mixed] i { border-color: var(--tinta); }
+.sgp[aria-pressed=mixed] i::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--tinta); }
+.sgp[aria-pressed=mixed] span { font-weight: 800; }
+.sgp:disabled { opacity: .55; }
 .sgp[aria-pressed=true] svg { opacity: 1; }
 .alca { position: absolute; left: -24px; top: 0; bottom: 0; width: 24px; cursor: grab; opacity: 0; touch-action: none; background: radial-gradient(circle, currentColor 1.6px, transparent 2px) center / 7px 7px; clip-path: inset(calc(50% - 11px) 5px); }
 li:hover > .alca, .na-mao > .alca { opacity: .6; }
-.feita .alca, .aberta .alca { display: none; }
+.feita .alca, .aberta .alca, .sem-ordem .alca { display: none; }
 .na-mao { z-index: 3; transition: none !important; cursor: grabbing; }
 .na-mao::before { content: ''; position: absolute; inset: 0 -14px; z-index: -1; border-radius: 14px; background: var(--papel); box-shadow: 0 10px 26px -10px rgb(10 30 38 / .5); }
 li.nova .areia { animation: chama 1.1s .15s 2; }
@@ -166,7 +171,8 @@ body:not(.primeira) .periodo:hover .nome { text-decoration: underline; text-deco
 .da-tarefa { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .gaveta select { min-width: 0; width: 100%; }
 .erro { color: var(--perigo); font-weight: 600; }
-.erro:empty { display: none; }
+.datas { font-weight: 500; font-size: 15px; }
+.erro:empty, .datas:empty { display: none; }
 #periodos:empty::before { content: attr(data-vazio); color: var(--fraca); }
 
 /* ------------------------------------------------------------ semana */
@@ -197,6 +203,9 @@ dialog p { color: var(--fraca); max-width: 40em; }
 dialog form { margin-top: 24px; display: flex; align-items: center; gap: 18px; }
 dialog a { color: inherit; font-weight: 600; text-underline-offset: 4px; }
 #ajustes .botoes { margin-top: 14px; }
+#troca-texto { display: grid; gap: 10px; }
+#troca-texto p:empty { display: none; }
+#troca-texto .erro { color: var(--perigo); }
 .linha-ajuste { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; border: 0; padding: 0; font-weight: 600; }
 .linha-ajuste + .linha-ajuste { border-top: 1px solid var(--linha); }
 @media (max-width: 480px) { #tema { flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; padding: 12px 0 6px; } #tema legend { width: 100%; margin-bottom: 6px; } }

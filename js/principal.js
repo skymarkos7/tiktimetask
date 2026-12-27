@@ -11,7 +11,7 @@ import { montarGarrafa } from './tela/garrafa.js';
 import { montarHistorico } from './tela/historico.js';
 import { montarSemana } from './tela/semana.js';
 import { montarTarefas } from './tela/tarefas.js';
-import { $, el, escrita, grao } from './tela/util.js';
+import { $, el, grao, lugarDoFoco } from './tela/util.js';
 
 const pedido = new URLSearchParams(location.search);
 const deMentira = pedido.has('exemplo');                                   // ?exemplo: uma semana cheia, sem guardar nada
@@ -28,40 +28,40 @@ const app = {
   /** O livro que a garrafa e o histórico mostram. */
   get mostrado() { return this.primeira ? (this.modelo ??= exemplo(this.agora())) : this.livro; },
 
-  /** Toda mudança passa por aqui: muda, guarda, redesenha e, se vier um texto, oferece desfazer. */
+  /** Toda mudança passa por aqui: muda, guarda, redesenha e, se vier um texto (pronto, ou feito do resultado), oferece desfazer. */
   mudar(f, texto = null) {
-    const foto = texto && this.livro.foto();
+    const foto = texto && this.livro.foto(), foco = lugarDoFoco();
     const r = f(this.livro);
     if (avisando()) calar();
-    salvar(); desenhar();
-    if (texto) avisar(texto, () => { this.livro.voltar(foto); salvar(); desenhar(); });
+    salvar(); desenhar(); foco();
+    if (texto) avisar(typeof texto === 'function' ? texto(r) : texto, () => this.desfazer(foto, foco));
     return r;
   },
   /** Como mudar, para o que pode ser recusado: com erro, nada acontece. */
   tentar(f, texto) {
-    const foto = this.livro.foto(), r = f(this.livro);
+    const foto = this.livro.foto(), foco = lugarDoFoco(), r = f(this.livro);
     if (r.erro) return r;
-    salvar(); desenhar();
-    avisar(texto(r), () => { this.livro.voltar(foto); salvar(); desenhar(); });
+    salvar(); desenhar(); foco();
+    avisar(texto(r), () => this.desfazer(foto, foco));
     return r;
   },
+  desfazer(foto, foco) { this.livro.voltar(foto); salvar(); desenhar(); foco(); this.falar('Desfeito.'); },
   comecar(id) {
     this.hojeMesmo();
     this.mudar((l) => l.comecar(id, this.agora()));
-    $('pergunta').hidden = true;
     this.falar(`Contando ${this.livro.tarefa(id).nome}.`);
   },
   alternar(id) {
     const p = this.livro.aberto;
     if (p?.tarefa !== id) { this.comecar(id); return; }
     this.mudar((l) => l.parar(this.agora()));
-    $('pergunta').hidden = true;
     this.falar(`Parou. ${this.livro.tarefa(id).nome}: ${curto(this.livro.porTarefa(this.hoje, this.agora()).get(id) ?? 0)} hoje.`);
   },
   irPara(dia) {
     if (dia > this.hoje) dia = this.hoje;
     if (dia === this.dia || this.primeira) return;
-    this.dia = dia; desenhar();
+    const foco = lugarDoFoco();
+    this.dia = dia; desenhar(); foco();
   },
   hojeMesmo() { this.irPara(this.hoje); },
   abrirPeriodo(id) { this.historico.abrir(id); },
@@ -97,7 +97,7 @@ function desenhar() {
   const d = porExtenso(app.dia), rotulo = app.dia === app.hoje ? 'Hoje' : app.dia === somarDias(app.hoje, -1) ? 'Ontem' : null;
   $('dia-nome').replaceChildren(el('strong', {}, rotulo ?? d.semana), rotulo ? ` ${d.texto}` : ` ${d.dia} de ${d.mes}${d.ano === +app.hoje.slice(0, 4) ? '' : ` de ${d.ano}`}`);
   $('dia-antes').disabled = app.primeira; $('dia-depois').disabled = app.dia >= app.hoje; $('dia-hoje').hidden = app.dia === app.hoje;
-  agoraMesmo.desenhar(); tarefas.desenhar(); app.historico.desenhar(); semana.desenhar(); app.garrafa?.desenhar();
+  agoraMesmo.desenhar(); desenharPergunta(); tarefas.desenhar(); app.historico.desenhar(); semana.desenhar(); app.garrafa?.desenhar();
   titulo();
 }
 function titulo() {
@@ -128,19 +128,27 @@ function volta() {
 const FOLGA = matchMedia('(hover: none)').matches ? 180 * MIN : 20 * MIN; // celular dorme à toa; só pergunta se for muito
 let sinal = 0, sinalGuardado = 0;
 function conferirSalto(agora) {
-  const p = app.livro.aberto, antes = Math.max(sinal, p.ini);
-  if (sinal && agora - antes > FOLGA) perguntar(p, antes, agora);
+  let antes = Math.max(sinal, app.livro.aberto.ini);
+  if (sinal && agora - antes > FOLGA && !deMentira) antes = Math.max(antes, lerSinal());   // outra aba pode ter ficado acordada
+  if (sinal && agora - antes > FOLGA) { app.mudar((l) => l.duvidar(antes, agora)); app.falar($('pergunta').firstElementChild?.textContent ?? ''); }
   sinal = agora;
   if (!deMentira && agora - sinalGuardado > 15000) { sinalGuardado = agora; darSinal(agora); }
 }
-function perguntar(p, de, ate) {
-  const nome = app.livro.tarefa(p.tarefa).nome, caixa = $('pergunta'), mesmoDia = diaDe(de) === diaDe(ate);
-  const some = () => { caixa.hidden = true; };
+/** A pergunta fica guardada com os dados: só sai da tela com resposta, ou se a pessoa corrigir o período. */
+function desenharPergunta() {
+  const caixa = $('pergunta'), d = app.livro.duvida(app.agora()), t = d && app.livro.tarefa(app.livro.periodo(d.periodo).tarefa);
+  const marca = d ? [d.periodo, d.de, d.ate, t.nome, app.hoje].join() : '';
+  caixa.hidden = !d;
+  if (marca === caixa.dataset.marca) return;
+  caixa.dataset.marca = marca;
+  if (!d) { caixa.replaceChildren(); return; }
+  const { de, ate } = d, dia = diaDe(de), desde = dia === app.hoje ? '' : `${dia === somarDias(app.hoje, -1) ? 'ontem' : porExtenso(dia).texto}, `;
+  const responder = (valeu, texto) => () => app.mudar((l) => l.responder(l.duvida(app.agora()), valeu, app.agora()), texto);
   caixa.replaceChildren(
-    el('p', {}, `${nome} seguiu contando ${mesmoDia ? `das ${hora(de)} às ${hora(ate)}` : `desde ${diaDe(de) === somarDias(app.hoje, -1) ? 'ontem' : porExtenso(diaDe(de)).texto}, ${hora(de)}`}, com a página fechada ou o aparelho dormindo.`),
-    el('div', { class: 'botoes' }, el('button', { type: 'button', onclick: some }, `Contar ${curto(ate - de)}`),
-      el('button', { type: 'button', onclick: () => { some(); if (app.livro.aberto === p) app.mudar((l) => l.parar(de), `${nome} parou às ${hora(de)}.`); } }, `Parar às ${hora(de)}`)));
-  caixa.hidden = false;
+    el('p', {}, `${t.nome} seguiu contando ${dia === diaDe(ate) ? `${desde}das ${hora(de)} às ${hora(ate)}` : `desde ${desde}${hora(de)}`}, com a página fechada ou o aparelho dormindo.`),
+    el('div', { class: 'botoes' },
+      el('button', { type: 'button', onclick: responder(true, () => `${curto(ate - de)} contados em ${t.nome}.`) }, `Contar ${curto(ate - de)}`),
+      el('button', { type: 'button', onclick: responder(false, (resto) => `${t.nome} parou às ${hora(de)}${resto ? ` e voltou às ${hora(ate)}` : ''}.`) }, `Parar às ${hora(de)}`)));
 }
 const despedir = () => { if (app.livro.aberto && !deMentira) darSinal(app.agora()); };
 addEventListener('pagehide', despedir);
