@@ -5,11 +5,11 @@ import { relogio } from '../conta/tempo.js';
 import { escrever, sgp } from '../conta/sgp.js';
 import { textoDoDia } from '../conta/guardado.js';
 import { avisar } from './aviso.js';
-import { $, el, escrita, icone } from './util.js';
+import { $, beiradas, el, escrita, icone } from './util.js';
 
 export function montarTarefas(app) {
   const lista = $('lista'), feitas = $('lista-concluidas'), campo = $('campo'), dica = $('dica'), soma = $('soma');
-  const linhas = new Map();
+  const linhas = new Map(), esmaecer = beiradas(lista);
   let aberta = null, recente = null;
 
   // ------------------------------------------------------------ acrescentar
@@ -163,7 +163,7 @@ export function montarTarefas(app) {
       soma.replaceChildren(...pe); if (foco) pe[0].focus();
       somar(somas);
     }
-    aconselhar();
+    aconselhar(); esmaecer();
   }
   function somar(somas) {
     let ms = 0, v = 0;
@@ -181,5 +181,5 @@ export function montarTarefas(app) {
     try { await navigator.clipboard.writeText(textoDoDia(app.livro, app.dia, app.agora())); avisar('Dia copiado: tarefa, tempo e SGP. É só colar.'); } catch { avisar('O navegador não deixou copiar. Baixe a planilha em Ajustes.'); }
   }
 
-  return { desenhar, tique, fechar: () => { if (!aberta) return false; const id = aberta; abrir(null); linhas.get(id)?.nome.focus(); return true; }, naPosicao: (i) => abertas()[i]?.id, focarCampo: () => campo.focus() };
+  return { desenhar, tique, fechar: () => { if (!aberta) return false; const id = aberta; abrir(null); linhas.get(id)?.nome.focus(); return true; }, naPosicao: (i) => lista.querySelectorAll('li:not(.feita)')[i]?.dataset.id, focarCampo: () => campo.focus() };
 }

@@ -14,7 +14,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; }
-html { -webkit-text-size-adjust: 100%; background: var(--chao); }
+html { -webkit-text-size-adjust: 100%; background: var(--chao); overflow-x: clip; }
 body { font: 400 16px/1.35 Gabarito, system-ui, sans-serif; color: var(--tinta); min-height: 100dvh; overflow-x: clip; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -49,6 +49,8 @@ h1, h2, h3 { font-weight: 700; line-height: 1.15; }
 .botoes .perigo { color: var(--perigo); }
 input[type=text], input[type=time], select { min-height: 46px; border: 0; border-bottom: 2px solid var(--borda); background: transparent; padding: 0 2px; border-radius: 0; font-weight: 600; }
 input[type=text]:focus, input[type=time]:focus, select:focus { outline: 0; border-bottom-color: var(--foco); box-shadow: 0 2px 0 var(--foco); }
+select { appearance: none; -webkit-appearance: none; padding-right: 24px; cursor: pointer;
+  background: linear-gradient(45deg, transparent 50%, var(--tinta) 50%) right 10px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--tinta) 50%) right 4px center / 6px 6px no-repeat; }
 select option { color: #0f2f3a; background: #fff; }
 
 /* o botão de cada tarefa é um punhado da areia dela */
@@ -146,7 +148,7 @@ li.nova .areia { animation: chama 1.1s .15s 2; }
 #historico h2 { font-size: 17px; font-weight: 800; white-space: nowrap; }
 #historico .topo .simples { padding-right: 0; }
 #periodos li { transition: opacity .16s; }
-.com-foco #periodos li:not(.em-foco):not(.aberta) { opacity: .42; }
+@media (hover: hover) { .com-foco #periodos li:not(.em-foco):not(.aberta) { opacity: .42; } }
 .periodo { width: 100%; min-height: 46px; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 12px; align-content: center; align-items: center; text-align: left; border-radius: 8px; }
 .periodo i { width: 13px; height: 13px; border-radius: 50%; background: var(--grao) 0 0 / 48px, var(--cor); box-shadow: 0 1px 2px rgb(10 30 38 / .4); grid-row: 1 / 3; }
 .periodo .nome { font-weight: 600; font-size: 16.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -157,8 +159,10 @@ body:not(.primeira) .periodo:hover .nome { text-decoration: underline; text-deco
 .contando .dura { font-weight: 800; }
 #periodos .gaveta { padding: 6px 0 16px 26px; gap: 10px; }
 #periodos .novo .gaveta { padding-left: 0; }
-.horas { display: flex; gap: 14px; font-weight: 500; align-items: center; }
-.horas input { width: 6.2em; font-variant-numeric: tabular-nums; }
+.horas { display: flex; flex-wrap: wrap; gap: 6px 14px; font-weight: 500; align-items: center; }
+.horas label { white-space: nowrap; }
+.horas input { width: auto; font-variant-numeric: tabular-nums; }
+.horas input::-webkit-calendar-picker-indicator { display: none; }
 .da-tarefa { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .gaveta select { min-width: 0; width: 100%; }
 .erro { color: var(--perigo); font-weight: 600; }
@@ -195,7 +199,8 @@ dialog a { color: inherit; font-weight: 600; text-underline-offset: 4px; }
 #ajustes .botoes { margin-top: 14px; }
 .linha-ajuste { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; border: 0; padding: 0; font-weight: 600; }
 .linha-ajuste + .linha-ajuste { border-top: 1px solid var(--linha); }
-#tema { flex-wrap: wrap; }
+@media (max-width: 480px) { #tema { flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; padding: 12px 0 6px; } #tema legend { width: 100%; margin-bottom: 6px; } }
+@media (hover: none) { .so-teclado { display: none; } }
 #tema legend { float: left; padding: 0; margin-right: auto; }
 #tema label { position: relative; }
 #tema input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -295,6 +300,9 @@ kbd { font: inherit; font-weight: 700; border: 1.5px solid var(--borda); border-
   #historico { grid-area: 1 / 2; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 88px 4.6vw 62px 0; }
   #historico .topo { padding-left: 26px; }
   #periodos { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--borda) transparent; padding: 0 3px; }
+  #periodos, #lista { -webkit-mask: linear-gradient(transparent, #000 var(--cima, 0px) calc(100% - var(--baixo, 0px)), transparent); mask: linear-gradient(transparent, #000 var(--cima, 0px) calc(100% - var(--baixo, 0px)), transparent); }
+  #periodos .gaveta { padding-left: 0; }
+  #periodos .botoes { gap: 6px; } #periodos .botoes button { min-height: 44px; padding: 0 11px; font-size: 15px; } #periodos .botoes .forte { padding: 0 14px; }
   #trabalho { grid-area: 1 / 3; min-height: 0; height: 100dvh; padding: clamp(66px, 10vh, 100px) 0 clamp(8px, 1.8vh, 18px); gap: clamp(8px, 1.7vh, 18px); }
   .cronometro { font-size: min(8.1vw, 13vh, 118px); margin-top: clamp(4px, 1.2vh, 12px); }
   #tarefas { flex: 1; min-height: 0; display: flex; flex-direction: column; }

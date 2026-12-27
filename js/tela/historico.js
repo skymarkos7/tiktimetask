@@ -2,7 +2,7 @@
 
 import { AREIAS } from '../areia/cores.js';
 import { curto, diaDe, hora, naHora } from '../conta/tempo.js';
-import { $, el, escrita } from './util.js';
+import { $, beiradas, el, escrita } from './util.js';
 
 const ERROS = {
   horario: () => 'Preencha os dois horários.',
@@ -14,6 +14,7 @@ const ERROS = {
 
 export function montarHistorico(app) {
   const lista = $('periodos'), mais = $('acrescentar'), linhas = new Map();
+  const esmaecer = beiradas(lista);
   let aberto = null; // id do período aberto, ou 'novo'
 
   mais.addEventListener('click', () => abrir(aberto === 'novo' ? null : 'novo'));
@@ -97,6 +98,7 @@ export function montarHistorico(app) {
     mais.hidden = app.primeira || !app.livro.d.tarefas.length;
     $('historico').classList.toggle('vazio', !periodos.length && aberto !== 'novo');
     lista.dataset.vazio = app.dia === app.hoje ? 'Nada marcado hoje ainda.' : 'Nada marcado neste dia.';
+    esmaecer();
   }
   function tique() {
     const p = app.livro.aberto, l = p && linhas.get(p.id);

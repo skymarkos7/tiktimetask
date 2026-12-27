@@ -43,6 +43,18 @@ export function grao() {
   return c.toDataURL();
 }
 
+/** Esmaece a beirada de uma lista que ainda tem o que rolar para aquele lado. */
+export function beiradas(lista) {
+  const ver = () => {
+    const resta = lista.scrollHeight - lista.clientHeight - lista.scrollTop;
+    lista.style.setProperty('--cima', `${Math.min(20, Math.round(lista.scrollTop))}px`);
+    lista.style.setProperty('--baixo', `${Math.min(20, Math.max(0, Math.round(resta)))}px`);
+  };
+  lista.addEventListener('scroll', ver, { passive: true });
+  new ResizeObserver(ver).observe(lista);
+  return ver;
+}
+
 export function baixar(nome, texto, tipo) {
   const a = el('a', { href: URL.createObjectURL(new Blob([texto], { type: tipo })), download: nome });
   a.click();
