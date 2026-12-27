@@ -1,0 +1,11 @@
+.git
+.gitignore
+.dockerignore
+Dockerfile
+captain-definition
+README.md
+package.json
+docs
+img
+testes
+icones/aplicativo.svg

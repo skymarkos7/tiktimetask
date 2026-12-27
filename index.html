@@ -17,6 +17,7 @@
   document.documentElement.dataset.tema = t === 'claro' || t === 'escuro' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
 </script>
 <script type="module" src="js/principal.js"></script>
+<noscript><style>#dia, #abrir-ajustes, main { display: none !important; }</style></noscript>
 </head>
 <body>
   <div id="paisagem" aria-hidden="true"></div>
@@ -110,6 +111,14 @@
     <form method="dialog"><button class="forte">Fechar</button><a href="https://github.com/skymarkos7/tiktimetask">Código no GitHub</a></form>
   </dialog>
 
-  <noscript><p id="sem-script">O TikTimeTask conta o tempo das suas tarefas aqui mesmo no navegador. Para usar, ligue o JavaScript.</p></noscript>
+  <noscript>
+    <div id="sem-script">
+      <img src="icones/garrafa.webp" width="480" height="1040" alt="Uma garrafa de areia colorida: cada camada é o tempo de uma tarefa do dia.">
+      <div>
+        <p class="convite">Cada tarefa é uma cor de areia. Enquanto você trabalha, ela cai na garrafa.</p>
+        <p>O tempo é contado aqui mesmo, no seu navegador, e para isso o TikTimeTask precisa do JavaScript. Ligue nas configurações do navegador e abra a página de novo.</p>
+      </div>
+    </div>
+  </noscript>
 </body>
 </html>

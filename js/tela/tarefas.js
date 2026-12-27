@@ -38,7 +38,7 @@ export function montarTarefas(app) {
   function criar(t) {
     const id = t.id, qual = () => app.livro.tarefa(id);
     const botao = el('button', { type: 'button', class: 'areia', onclick: () => app.alternar(id) }, icone('comecar'), icone('pausar'));
-    const nome = el('button', { type: 'button', class: 'nome', 'aria-expanded': 'false', onclick: () => abrir(aberta === id ? null : id), ondblclick: () => abrir(id, true) });
+    const nome = el('button', { type: 'button', class: 'nome', 'aria-expanded': 'false', onclick: (e) => e.detail < 2 && abrir(aberta === id ? null : id), ondblclick: () => abrir(id, true) });
     const valor = el('span'), tempo = el('span', { class: 'tempo' });
     const lanca = el('button', { type: 'button', class: 'sgp', onclick: () => app.mudar((l) => l.marcarLancada(app.dia, id, !l.lancada(app.dia, id))) }, el('i', {}, icone('certo')), valor);
     const alca = el('span', { class: 'alca', 'aria-hidden': 'true', title: 'Arrastar para mudar a ordem' });
@@ -75,8 +75,9 @@ export function montarTarefas(app) {
     const l = id && linhas.get(id);
     if (l) { l.gaveta = gaveta(id); l.li.append(l.gaveta); }
     desenhar();
-    if (l && noNome) l.gaveta.querySelector('input').select();
-    l?.gaveta.scrollIntoView({ block: 'nearest' });
+    if (l && noNome) { const i = l.gaveta.querySelector('input'); i.focus(); i.select(); }
+    // só rola depois do tempo de um clique duplo, para a linha não fugir de baixo do mouse
+    if (l) setTimeout(() => l.gaveta?.scrollIntoView({ block: 'nearest' }), noNome ? 0 : 320);
   }
 
   function gaveta(id) {
@@ -112,13 +113,14 @@ export function montarTarefas(app) {
     e.preventDefault();
     if (aberta) abrir(null);
     const itens = [...lista.children].filter((li) => !li.classList.contains('feita')), eu = linhas.get(id).li, de = itens.indexOf(eu);
-    const caixas = itens.map((li) => li.getBoundingClientRect()), y0 = e.clientY;
+    const caixas = itens.map((li) => li.getBoundingClientRect()), vista = lista.getBoundingClientRect(), y0 = e.clientY, rolado = lista.scrollTop;
     let para = de;
     eu.classList.add('na-mao');
     eu.setPointerCapture(e.pointerId);
     const anda = (ev) => {
-      const dy = ev.clientY - y0, meio = caixas[de].top + caixas[de].height / 2 + dy;
-      para = caixas.filter((c, i) => i !== de && c.top + c.height / 2 < meio).length;
+      if (ev.clientY < vista.top + 24) lista.scrollTop -= 9; else if (ev.clientY > vista.bottom - 24) lista.scrollTop += 9;
+      const dy = ev.clientY - y0 + lista.scrollTop - rolado, meio = (c) => c.top + c.height / 2;
+      para = de + caixas.filter((c, i) => i > de && meio(c) < caixas[de].bottom + dy).length - caixas.filter((c, i) => i < de && meio(c) > caixas[de].top + dy).length;
       eu.style.transform = `translateY(${dy}px)`;
       itens.forEach((li, i) => { if (i !== de) li.style.transform = i > de && i <= para ? `translateY(${-caixas[de].height}px)` : i < de && i >= para ? `translateY(${caixas[de].height}px)` : ''; });
     };

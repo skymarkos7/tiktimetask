@@ -32,8 +32,9 @@ const app = {
   mudar(f, texto = null) {
     const foto = texto && this.livro.foto();
     const r = f(this.livro);
+    if (avisando()) calar();
     salvar(); desenhar();
-    if (texto) avisar(texto, () => { this.livro.voltar(foto); salvar(); desenhar(); }); else if (avisando()) calar();
+    if (texto) avisar(texto, () => { this.livro.voltar(foto); salvar(); desenhar(); });
     return r;
   },
   /** Como mudar, para o que pode ser recusado: com erro, nada acontece. */
@@ -136,7 +137,7 @@ function perguntar(p, de, ate) {
   const nome = app.livro.tarefa(p.tarefa).nome, caixa = $('pergunta'), mesmoDia = diaDe(de) === diaDe(ate);
   const some = () => { caixa.hidden = true; };
   caixa.replaceChildren(
-    el('p', {}, `${nome} continuou contando enquanto esta página esteve fechada, ${mesmoDia ? `das ${hora(de)} às ${hora(ate)}` : `desde ${diaDe(de) === somarDias(app.hoje, -1) ? 'ontem' : porExtenso(diaDe(de)).texto}, ${hora(de)}`}.`),
+    el('p', {}, `${nome} seguiu contando ${mesmoDia ? `das ${hora(de)} às ${hora(ate)}` : `desde ${diaDe(de) === somarDias(app.hoje, -1) ? 'ontem' : porExtenso(diaDe(de)).texto}, ${hora(de)}`}, com a página fechada ou o aparelho dormindo.`),
     el('div', { class: 'botoes' }, el('button', { type: 'button', onclick: some }, `Contar ${curto(ate - de)}`),
       el('button', { type: 'button', onclick: () => { some(); if (app.livro.aberto === p) app.mudar((l) => l.parar(de), `${nome} parou às ${hora(de)}.`); } }, `Parar às ${hora(de)}`)));
   caixa.hidden = false;
@@ -174,4 +175,6 @@ await Promise.race([document.fonts.load('800 40px Gabarito').catch(() => {}), ne
 app.garrafa = await montarGarrafa(app, { calmo, forcar3d: pedido.has('3d'), plana: pedido.has('plana') });
 app.garrafa.desenhar();
 document.body.classList.add('pronta');
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// guarda tudo para abrir sem internet, quando publicado (com a pasta v/<código>/ do publicar.sh)
+const publicacao = import.meta.url.match(/\/v\/(\w+)\/js\//)?.[1];
+if (publicacao && 'serviceWorker' in navigator) navigator.serviceWorker.register(`sw.js?${publicacao}`).catch(() => {});
