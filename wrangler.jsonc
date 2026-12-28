@@ -1,0 +1,10 @@
+{
+  // Publicação na Cloudflare: o nome é o do projeto no painel.
+  // Antes de enviar, junta só o que é do site em publicado/ e roda o publicar.sh, que liga o modo sem internet.
+  "name": "tiktimetask",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "rm -rf publicado && mkdir publicado && cp -r index.html manifest.json sw.js _headers estilo.css fontes icones js publicado && cd publicado && sh ../publicar.sh" },
+  "assets": { "directory": "publicado" },
+  // Vazio de propósito: sem este bloco, a prévia das outras branches falha.
+  "previews": {}
+}
